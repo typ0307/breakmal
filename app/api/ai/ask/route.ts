@@ -11,10 +11,10 @@ import { cleanText, rateLimited, requireDb, tooMany } from "@/lib/api";
  */
 
 const DAILY_LIMIT = 20;
+// OpenRouter models 배열은 최대 3개까지만 허용됨
 const MODELS = [
   "z-ai/glm-5.3:free",
   "google/gemma-4-31b-it:free",
-  "nvidia/nemotron-3-ultra-550b-a55b:free",
   "openrouter/free",
 ];
 
@@ -132,7 +132,7 @@ export async function POST(req: Request) {
         "HTTP-Referer": "https://breakmal.vercel.app",
         "X-Title": "breakmal",
       },
-      body: JSON.stringify({ models: MODELS, messages, max_tokens: 600, temperature: 0.3 }),
+      body: JSON.stringify({ models: MODELS, messages, max_tokens: 1500, temperature: 0.3, reasoning: { exclude: true } }),
       signal: AbortSignal.timeout(45000),
     });
   } catch {
