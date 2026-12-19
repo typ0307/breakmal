@@ -66,9 +66,11 @@ function AiAsk({ item, picked, authenticated }: { item: QuizItem; picked: string
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const userTurns = messages.filter((m) => m.role === "user").length;
+  const inFlight = useRef(false);
 
   const ask = async (question?: string) => {
-    if (loading) return;
+    if (inFlight.current) return; // 설명 준비 중 연속 질문 방지
+    inFlight.current = true;
     setLoading(true);
     setError("");
     const history = messages;
@@ -93,6 +95,7 @@ function AiAsk({ item, picked, authenticated }: { item: QuizItem; picked: string
       setError("AI 응답을 받지 못했어요. 잠시 후 다시 시도해 주세요.");
       if (question) setMessages(history);
     } finally {
+      inFlight.current = false;
       setLoading(false);
     }
   };
@@ -123,7 +126,7 @@ function AiAsk({ item, picked, authenticated }: { item: QuizItem; picked: string
           {error && <div className="ai-error" role="alert">{error}</div>}
           {messages.length > 0 && userTurns < AI_MAX_TURNS - 1 ? (
             <div className="ai-input-row">
-              <input type="text" value={input} maxLength={500} placeholder="이어서 궁금한 점을 물어보세요"
+              <input type="text" value={input} maxLength={500} disabled={loading} placeholder={loading ? "AI가 설명을 준비하고 있어요…" : "이어서 궁금한 점을 물어보세요"}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && input.trim() && !loading) {

@@ -11,7 +11,7 @@ import { cleanText, rateLimited, requireDb, tooMany } from "@/lib/api";
  */
 
 const DAILY_LIMIT = 20;
-// OpenRouter models 배열은 최대 3개까지만 허용됨
+// 한국어에 강한 무료 모델 우선, 마지막은 무료 라우터 폴백 (최대 3개)
 const MODELS = [
   "z-ai/glm-5.3:free",
   "google/gemma-4-31b-it:free",
@@ -122,46 +122,40 @@ export async function POST(req: Request) {
     ...(question ? [{ role: "user", content: question }] : []),
   ];
 
-  let res: Response;
-  try {
-    res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
-        "HTTP-Referer": "https://breakmal.vercel.app",
-        "X-Title": "breakmal",
-      },
-      body: JSON.stringify({ models: MODELS, messages, max_tokens: 1500, temperature: 0.3, reasoning: { exclude: true } }),
-      signal: AbortSignal.timeout(45000),
-    });
-  } catch {
-    await refund();
-    return NextResponse.json(
-      { error: "ai_unavailable", message: "AI 응답을 받지 못했어요. 잠시 후 다시 시도해 주세요." },
-      { status: 502 }
-    );
+  // 무료 라우터는 간헐적으로 실패하므로 한 번 자동 재시도
+  let text = "";
+  let quotaHit = false;
+  for (let attempt = 0; attempt < 2 && !text && !quotaHit; attempt++) {
+    try {
+      const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${apiKey}`,
+          "HTTP-Referer": "https://breakmal.vercel.app",
+          "X-Title": "breakmal",
+        },
+        body: JSON.stringify({ models: MODELS, messages, max_tokens: 1500, temperature: 0.3, reasoning: { exclude: true } }),
+        signal: AbortSignal.timeout(45000),
+      });
+      if (res.status === 429) { quotaHit = true; break; }
+      if (!res.ok) continue;
+      const data = (await res.json().catch(() => null)) as
+        | { choices?: { message?: { content?: string } }[] }
+        | null;
+      text = data?.choices?.[0]?.message?.content?.trim() ?? "";
+    } catch {
+      // 다음 시도에서 재요청
+    }
   }
 
-  if (res.status === 429) {
+  if (quotaHit) {
     await refund();
     return NextResponse.json(
       { error: "ai_rate_limited", message: "오늘 AI 질문 한도를 다 썼어요. 내일 다시 이용해 주세요." },
       { status: 429 }
     );
   }
-  if (!res.ok) {
-    await refund();
-    return NextResponse.json(
-      { error: "ai_unavailable", message: "AI 응답을 받지 못했어요. 잠시 후 다시 시도해 주세요." },
-      { status: 502 }
-    );
-  }
-
-  const data = (await res.json().catch(() => null)) as
-    | { choices?: { message?: { content?: string } }[] }
-    | null;
-  const text = data?.choices?.[0]?.message?.content?.trim();
   if (!text) {
     await refund();
     return NextResponse.json(
