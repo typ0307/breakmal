@@ -95,6 +95,7 @@ export default function Home() {
   const [writingIdx, setWritingIdx] = useState(0);
   const [writingText, setWritingText] = useState("");
   const [showModel, setShowModel] = useState(false);
+  const [guestPromptDismissed, setGuestPromptDismissed] = useState(false);
   const [recKind, setRecKind] = useState("막힌 표현");
   const [recTitle, setRecTitle] = useState("");
   const [recBody, setRecBody] = useState("");
@@ -222,6 +223,11 @@ export default function Home() {
     const voc = seededPick(vocab.filter((v) => !dueIds.has(v.id)), 5, `${today}-v`).map(vocabQuiz);
     return [...dueItems, ...conf, ...voc].slice(0, 10);
   }, [today, dueItems]);
+  const todayQuizIds = new Set(todayQuiz.map((q) => q.id));
+  const todayAttempts = attempts.filter((a) => a.at.slice(0, 10) === today && todayQuizIds.has(a.itemId));
+  const todayAnswered = new Set(todayAttempts.map((a) => a.itemId)).size;
+  const todayCorrect = new Set(todayAttempts.filter((a) => a.correct).map((a) => a.itemId)).size;
+  const todayDone = todayQuiz.length > 0 && todayAnswered >= todayQuiz.length;
   const todayWriting = writingPrompts[seededPick(writingPrompts.map((_, i) => i), 1, `${today}-w`)[0] ?? 0];
   const currentWriting = writingPrompts[writingIdx % writingPrompts.length];
 
@@ -308,7 +314,14 @@ export default function Home() {
   return (
     <div className="wrap">
       <header className="hero">
-        <div className="en">BREAKMAL</div>
+        <div className="spread">
+          <div className="en">BREAKMAL</div>
+          {auth?.authenticated ? (
+            <button className="btn light-ghost small" onClick={() => void signOut()}>로그아웃</button>
+          ) : (
+            <button className="btn light small" onClick={() => void signIn("google")}>구글 로그인</button>
+          )}
+        </div>
         <h1>말뽀</h1>
         <p>헷갈리는 표현과 어휘를 매일 조금씩. 오늘도 한 구역씩 클리어해요.</p>
       </header>
@@ -317,6 +330,18 @@ export default function Home() {
 
       {tab === "today" && (
         <>
+          {auth && !auth.authenticated && (
+            <div className="card guest-banner">
+              <b>게스트로 푸는 중이에요</b>
+              <p className="muted" style={{ margin: "6px 0 12px" }}>
+                로그인하면 오답·기록이 폰과 맥에서 동기화돼요. 게스트 기록도 로그인하면 계정으로 병합됩니다.
+              </p>
+              <button className="btn" onClick={() => void signIn("google")}>구글로 로그인</button>
+            </div>
+          )}
+          {auth?.authenticated && (
+            <div className="card sync-line">구글 로그인됨 · 기록 동기화 중</div>
+          )}
           <div className="card">
             <h2>오늘의 훈련</h2>
             <p className="muted">
@@ -330,6 +355,16 @@ export default function Home() {
             </div>
           </div>
           {todayQuiz.map((item) => <QuizCard key={`${today}-${item.id}`} item={item} onAttempt={onAttempt} />)}
+          {todayDone && auth && !auth.authenticated && !guestPromptDismissed && (
+            <div className="card guest-banner">
+              <h2>오늘의 훈련 완료</h2>
+              <p className="muted">{todayQuiz.length}문제 중 {todayCorrect}문제 정답. 이 기록을 계정에 저장할까요?</p>
+              <div className="row">
+                <button className="btn" onClick={() => void signIn("google")}>구글로 로그인하고 저장</button>
+                <button className="btn ghost" onClick={() => setGuestPromptDismissed(true)}>게스트로 계속하기</button>
+              </div>
+            </div>
+          )}
           <div className="card">
             <span className="tag">오늘의 글쓰기</span>
             <h3 style={{ marginTop: 8 }}>{todayWriting.title}</h3>

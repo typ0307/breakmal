@@ -65,6 +65,11 @@ textarea { min-height: 110px; resize: vertical; }
   padding: 12px 18px; font-size: 15px; font-weight: 700; cursor: pointer;
 }
 .btn.ghost { background: #fff; color: var(--blue); border: 1px solid var(--blue); }
+.btn.light { background: #fff; color: #1d4ed8; }
+.btn.light-ghost { background: transparent; color: #dbeafe; border: 1px solid #93c5fd; }
+.guest-banner { border-color: #93c5fd; background: #eff6ff; }
+.sync-line { padding: 12px 18px; color: var(--muted); font-size: 14px; }
+@media (prefers-color-scheme: dark) { .guest-banner { background: #122c4d; } }
 .btn.small { padding: 7px 12px; font-size: 13px; }
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .spread { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
