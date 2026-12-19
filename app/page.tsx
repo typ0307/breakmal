@@ -47,7 +47,100 @@ function seededPick<T>(items: T[], count: number, seedText: string): T[] {
   return copy.slice(0, count);
 }
 
-function QuizCard({ item, onAttempt }: { item: QuizItem; onAttempt: (item: QuizItem, correct: boolean) => void }) {
+interface AiMessage { role: "user" | "assistant"; content: string; }
+const AI_MAX_TURNS = 5; // 첫 설명 + 후속 질문 4회
+
+function AiAsk({ item, picked, authenticated }: { item: QuizItem; picked: string; authenticated: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [messages, setMessages] = useState<AiMessage[]>([]);
+  const [input, setInput] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const userTurns = messages.filter((m) => m.role === "user").length;
+
+  const ask = async (question?: string) => {
+    if (loading) return;
+    setLoading(true);
+    setError("");
+    const history = messages;
+    if (question) setMessages((prev) => [...prev, { role: "user", content: question }]);
+    try {
+      const res = await fetch("/api/ai/ask", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          itemId: item.id, prompt: item.prompt, picked, answer: item.answer,
+          explanation: item.explanation, extra: item.extra, question, history,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data.message ?? "AI 응답을 받지 못했어요. 잠시 후 다시 시도해 주세요.");
+        if (question) setMessages(history);
+        return;
+      }
+      setMessages((prev) => [...prev, { role: "assistant", content: String(data.answer) }]);
+    } catch {
+      setError("AI 응답을 받지 못했어요. 잠시 후 다시 시도해 주세요.");
+      if (question) setMessages(history);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (!open) {
+    return (
+      <div style={{ marginTop: 10 }}>
+        <button className="btn ghost small" onClick={() => { setOpen(true); if (authenticated) void ask(); }}>
+          {picked === item.answer ? "AI에게 왜 정답인지 묻기" : "AI에게 왜 틀렸는지 묻기"}
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="ai-chat">
+      {!authenticated ? (
+        <>
+          <p style={{ margin: "0 0 10px" }}>AI 질문은 로그인한 분만 쓸 수 있어요. 로그인하면 바로 물어볼 수 있습니다.</p>
+          <button className="btn small" onClick={() => void signIn("google")}>구글로 로그인</button>
+        </>
+      ) : (
+        <>
+          {messages.map((m, i) => (
+            <div key={i} className={`ai-msg ${m.role}`}>{m.content}</div>
+          ))}
+          {loading && <div className="ai-msg assistant muted">AI가 설명을 준비하고 있어요…</div>}
+          {error && <div className="ai-error" role="alert">{error}</div>}
+          {messages.length > 0 && userTurns < AI_MAX_TURNS - 1 ? (
+            <div className="ai-input-row">
+              <input type="text" value={input} maxLength={500} placeholder="이어서 궁금한 점을 물어보세요"
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && input.trim() && !loading) {
+                    const q = input.trim(); setInput(""); void ask(q);
+                  }
+                }} />
+              <button className="btn small" disabled={loading || !input.trim()}
+                onClick={() => { const q = input.trim(); setInput(""); void ask(q); }}>
+                보내기
+              </button>
+            </div>
+          ) : messages.length > 0 && (
+            <p className="muted" style={{ margin: "8px 0 0" }}>이 문제에 대한 AI 질문은 여기까지예요. 다른 문제에서도 물어보세요.</p>
+          )}
+          <p className="ai-note">질문 내용은 AI 답변을 위해 OpenRouter로 전송돼요. 하루 20회까지 쓸 수 있습니다.</p>
+        </>
+      )}
+    </div>
+  );
+}
+
+function QuizCard({ item, onAttempt, authenticated }: {
+  item: QuizItem;
+  onAttempt: (item: QuizItem, correct: boolean) => void;
+  authenticated: boolean;
+}) {
   const [picked, setPicked] = useState<string | null>(null);
   const choose = (choice: string) => {
     if (picked) return;
@@ -71,6 +164,7 @@ function QuizCard({ item, onAttempt }: { item: QuizItem; onAttempt: (item: QuizI
           <b>{picked === item.answer ? "정답이에요." : `아쉬워요. 정답은 “${item.answer}”예요.`}</b>
           <div>{item.explanation}</div>
           {item.extra && <div className="muted" style={{ marginTop: 6 }}>{item.extra}</div>}
+          <AiAsk item={item} picked={picked} authenticated={authenticated} />
         </div>
       )}
     </div>
@@ -354,7 +448,7 @@ export default function Home() {
               <div className="stat"><b>{ZONES.filter((z) => zoneProgress(z) >= z.clearAt).length}</b>클리어한 구역</div>
             </div>
           </div>
-          {todayQuiz.map((item) => <QuizCard key={`${today}-${item.id}`} item={item} onAttempt={onAttempt} />)}
+          {todayQuiz.map((item) => <QuizCard key={`${today}-${item.id}`} item={item} onAttempt={onAttempt} authenticated={Boolean(auth?.authenticated)} />)}
           {todayDone && auth && !auth.authenticated && !guestPromptDismissed && (
             <div className="card guest-banner">
               <h2>오늘의 훈련 완료</h2>
@@ -405,7 +499,7 @@ export default function Home() {
               <div className="rule">{c.rule}</div>
               <p style={{ margin: "4px 0" }}>○ {c.correct}</p>
               <p className="muted" style={{ margin: "4px 0" }}>✕ {c.wrong}</p>
-              {openConf === c.id && <QuizCard item={confusionQuiz(c)} onAttempt={onAttempt} />}
+              {openConf === c.id && <QuizCard item={confusionQuiz(c)} onAttempt={onAttempt} authenticated={Boolean(auth?.authenticated)} />}
             </div>
           ))}
           {filteredConf.length === 0 && <div className="card">검색 결과가 없어요.</div>}
@@ -424,7 +518,7 @@ export default function Home() {
               <button className="chip" onClick={() => setVocabSeed(vocabSeed + 1)}>새 문제 섞기</button>
             </div>
           </div>
-          {filteredVocab.map((v) => <QuizCard key={`${vocabSeed}-${v.id}`} item={vocabQuiz(v)} onAttempt={onAttempt} />)}
+          {filteredVocab.map((v) => <QuizCard key={`${vocabSeed}-${v.id}`} item={vocabQuiz(v)} onAttempt={onAttempt} authenticated={Boolean(auth?.authenticated)} />)}
           <div className="card">
             <span className="tag">문장 구역 · 글쓰기 훈련</span>
             <h3 style={{ marginTop: 8 }}>{currentWriting.title}</h3>

@@ -9,5 +9,6 @@ export async function DELETE() {
   await db`DELETE FROM records WHERE owner_id = ${ownerId}`;
   await db`DELETE FROM writings WHERE owner_id = ${ownerId}`;
   await db`DELETE FROM review_state WHERE owner_id = ${ownerId}`;
+  await db`DELETE FROM ai_usage WHERE owner_id = ${ownerId}`;
   return NextResponse.json({ ok: true });
 }

@@ -108,3 +108,14 @@ nav.bottom button.on { color: var(--blue); }
 .retro .muted { color: #7ea6d8; }
 .retro .btn { background: #2563eb; border-radius: 4px; font-family: inherit; letter-spacing: 2px; }
 .retro .btn.ghost { background: transparent; color: #93c5fd; border: 1px solid #2563eb; }
+
+/* AI에게 왜 틀렸는지 묻기 */
+.ai-chat { margin-top: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+.ai-msg { white-space: pre-wrap; border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; font-size: 14px; }
+.ai-msg.assistant { background: #eff6ff; }
+.ai-msg.user { background: var(--blue-soft); margin-left: 32px; }
+.ai-error { color: var(--bad); font-size: 14px; margin: 8px 0; }
+.ai-input-row { display: flex; gap: 8px; align-items: flex-start; }
+.ai-input-row input { margin-bottom: 0; }
+.ai-note { color: var(--muted); font-size: 12px; margin: 10px 0 0; }
+@media (prefers-color-scheme: dark) { .ai-msg.assistant { background: #122c4d; } }

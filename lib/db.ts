@@ -52,6 +52,19 @@ export async function ensureTables(): Promise<boolean> {
         updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
         PRIMARY KEY (owner_id, item_id)
       )`;
+      await db`CREATE TABLE IF NOT EXISTS ai_cache (
+        cache_key TEXT PRIMARY KEY,
+        item_id TEXT NOT NULL,
+        picked TEXT NOT NULL,
+        answer_text TEXT NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+      )`;
+      await db`CREATE TABLE IF NOT EXISTS ai_usage (
+        owner_id TEXT NOT NULL,
+        day DATE NOT NULL,
+        count INT NOT NULL DEFAULT 0,
+        PRIMARY KEY (owner_id, day)
+      )`;
     })();
   }
   await ensured;
