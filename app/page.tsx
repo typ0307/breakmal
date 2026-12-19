@@ -47,6 +47,15 @@ function seededPick<T>(items: T[], count: number, seedText: string): T[] {
   return copy.slice(0, count);
 }
 
+// AI 답변의 **굵게** 표기만 실제 굵은 글씨로 렌더링
+function renderBold(text: string) {
+  return text.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
+    part.startsWith("**") && part.endsWith("**") && part.length > 4
+      ? <strong key={i}>{part.slice(2, -2)}</strong>
+      : part
+  );
+}
+
 interface AiMessage { role: "user" | "assistant"; content: string; }
 const AI_MAX_TURNS = 5; // 첫 설명 + 후속 질문 4회
 
@@ -108,7 +117,7 @@ function AiAsk({ item, picked, authenticated }: { item: QuizItem; picked: string
       ) : (
         <>
           {messages.map((m, i) => (
-            <div key={i} className={`ai-msg ${m.role}`}>{m.content}</div>
+            <div key={i} className={`ai-msg ${m.role}`}>{renderBold(m.content)}</div>
           ))}
           {loading && <div className="ai-msg assistant muted">AI가 설명을 준비하고 있어요…</div>}
           {error && <div className="ai-error" role="alert">{error}</div>}
