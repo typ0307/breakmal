@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b2447"/>
+      <stop offset="1" stop-color="#2563eb"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#g)"/>
+  <text x="90" y="250" font-family="sans-serif" font-size="110" font-weight="800" fill="#ffffff">말뽀</text>
+  <text x="94" y="350" font-family="sans-serif" font-size="64" font-weight="700" letter-spacing="8" fill="#bfdbfe">BREAKMAL</text>
+  <text x="94" y="440" font-family="sans-serif" font-size="36" fill="#dbeafe">헷갈리는 표현과 어휘를 매일 훈련하기</text>
+</svg>
